@@ -44,6 +44,27 @@ class Settings:
     langfuse_enabled: bool = False # both LANGFUSE keys set (the SDK reads them)
     small_model: str = ""          # ModelRouterMiddleware: both set = routing on
     large_model: str = ""
+    # ---- service (branch 09)
+    app_env: str = "dev"           # dev | prod (prod refuses unsafe settings)
+    database_url: str = ""         # postgresql://… ("" = SQLite at DB_PATH)
+    api_tokens: str = ""           # "token:user_id,…" ("" in dev = demo tokens)
+    rate_limit_per_min: int = 20   # requests per user per minute
+    log_json: bool = False
+
+    def problems(self) -> list[str]:
+        """Settings that are fine for a laptop but unsafe in production."""
+        if self.app_env != "prod":
+            return []
+        issues = []
+        if self.model == "fake":
+            issues.append("MODEL is fake")
+        if not self.database_url:
+            issues.append("DATABASE_URL is empty (SQLite is single-process)")
+        if not self.api_tokens:
+            issues.append("API_TOKENS is empty (demo tokens are for dev)")
+        if self.guard_fail_open:
+            issues.append("GUARD_FAIL_OPEN is true")
+        return issues
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -70,6 +91,11 @@ class Settings:
                                   and os.getenv("LANGFUSE_SECRET_KEY")),
             small_model=os.getenv("SMALL_MODEL", ""),
             large_model=os.getenv("LARGE_MODEL", ""),
+            app_env=os.getenv("APP_ENV", "dev"),
+            database_url=os.getenv("DATABASE_URL", ""),
+            api_tokens=os.getenv("API_TOKENS", ""),
+            rate_limit_per_min=_int("RATE_LIMIT_PER_MIN", 20),
+            log_json=os.getenv("LOG_JSON", "").lower() == "true",
         )
 
 
